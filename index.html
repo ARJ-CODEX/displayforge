@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DisplayForge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="hamburger" class="icon-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="drawer">☰</button>
+  <button id="backBtn" class="btn ghost small" aria-label="Go back to the previous view" disabled>← Back</button>
+  <img src="icon-192.png" alt="" class="logo">
+  <div class="titles"><h1>DisplayForge</h1><p id="subtitle">Linux display manager by A.R.J</p></div>
+  <div class="top-actions">
+    <button id="refreshBtn" class="btn ghost">Refresh</button>
+    <span id="liveDot" class="live" role="status" aria-label="Display data loaded"></span>
+  </div>
+</header>
+
+<nav id="drawer" class="drawer" aria-label="Main navigation" hidden>
+  <div class="drawer-head"><span>DisplayForge</span>
+    <button id="drawerClose" class="icon-btn" aria-label="Close navigation menu">✕</button></div>
+  <button class="nav-item" data-view="overview">Overview</button>
+  <button class="nav-item" data-view="displays">Displays</button>
+  <button class="nav-item" data-view="plan">Modes &amp; Safe Apply</button>
+  <button class="nav-item" data-view="night">Night Light &amp; Scaling</button>
+  <button class="nav-item" data-view="patterns">Test Patterns</button>
+  <button class="nav-item" data-view="guide">Guide</button>
+  <button class="nav-item" data-view="settings">Settings</button>
+  <button class="nav-item" data-view="pro">Pro &amp; Sponsor</button>
+  <p class="drawer-foot">FORGE · A.R.J<br><span id="sourceNote"></span></p>
+</nav>
+<div id="scrim" class="scrim" hidden></div>
+
+<main id="main" tabindex="-1">
+  <div id="banner"></div>
+
+  <section id="view-overview" class="view">
+    <div class="cards" id="statCards"></div>
+    <div class="panel">
+      <div class="panel-head"><h2>Outputs</h2>
+        <div class="row-gap">
+          <button class="btn ghost small" id="exportText">Export report (text)</button>
+          <button class="btn ghost small" id="exportJson">Export report (JSON)</button>
+        </div></div>
+      <div id="outputSummary"><p class="muted">Loading…</p></div>
+      <button class="btn ghost small" data-goto="displays">All displays and modes</button>
+      <button class="btn ghost small" data-goto="plan">Plan a mode change</button>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>Night light</h2><div id="nightSummary"><p class="muted">Loading…</p></div>
+        <button class="btn ghost small" data-goto="night">Night light and scaling</button></div>
+      <div class="panel"><h2>Check your screen</h2>
+        <p class="muted">Full-screen colour bars, gray gradient, and text sharpness patterns, drawn locally. No screenshot is taken.</p>
+        <button class="btn ghost small" data-goto="patterns">Open test patterns</button></div>
+    </div>
+    <p class="muted small" id="sysLine"></p>
+  </section>
+
+  <section id="view-displays" class="view" hidden>
+    <div class="panel"><div class="panel-head"><h2>Outputs and modes (xrandr)</h2>
+      <span class="muted" id="outputCount"></span></div>
+      <div id="outputList"><p class="muted">Loading…</p></div>
+      <p class="muted small" id="xrandrNote"></p></div>
+    <div class="panel"><h2>DRM connectors (/sys/class/drm)</h2><div id="drmList"></div></div>
+    <div class="panel"><h2>Application displays (screen API)</h2><div id="electronList"></div>
+      <p class="muted small">Resolution, scale factor, rotation, and refresh rate as this application sees them.
+        On Wayland this and the DRM list are closer to the real hardware than xrandr data.</p></div>
+  </section>
+
+  <section id="view-plan" class="view" hidden>
+    <div class="panel"><h2>Modes &amp; safe apply</h2>
+      <p class="muted small">Choose a mode the display itself offers. DisplayForge shows the exact command first,
+        applies only after your confirmation, then counts down 15 seconds and reverts automatically unless you keep the change.</p>
+      <div id="planForm">
+        <div class="row-gap wrap">
+          <div class="field"><label for="planOutput">Output</label>
+            <select id="planOutput" aria-label="Display output"></select></div>
+          <div class="field"><label for="planMode">Mode and refresh rate</label>
+            <select id="planMode" aria-label="Mode and refresh rate"></select></div>
+          <div class="field"><label for="planRotation">Rotation</label>
+            <select id="planRotation" aria-label="Rotation">
+              <option value="normal">Normal</option><option value="left">Left</option>
+              <option value="inverted">Inverted</option><option value="right">Right</option>
+            </select></div>
+        </div>
+        <label class="check block"><input type="checkbox" id="planPrimary"> Make this the primary display</label>
+        <div class="row-gap wrap">
+          <button class="btn primary" id="planPreviewBtn">Preview plan</button>
+        </div>
+      </div>
+      <div id="planPreview" role="status"></div>
+      <div id="planPending" role="status"></div>
+    </div>
+  </section>
+
+  <section id="view-night" class="view" hidden>
+    <div class="panel"><h2>Night light / blue light</h2>
+      <div id="nightInfo"><p class="muted">Loading…</p></div>
+      <div id="nightForm">
+        <label class="check block"><input type="checkbox" id="nightEnabled"> Night light on</label>
+        <div class="field"><label for="nightTemp">Colour temperature: <span id="nightTempLabel">2,700 K</span></label>
+          <input type="range" id="nightTemp" min="1000" max="6500" step="50" value="2700"
+            aria-label="Night-light colour temperature in kelvin"></div>
+        <p class="muted small">Lower temperatures are warmer and reduce blue light more. Preview shows the exact
+          gsettings commands; nothing changes until you confirm and apply.</p>
+        <button class="btn primary" id="nightPreviewBtn">Preview night-light change</button>
+      </div>
+      <div id="nightPreview" role="status"></div>
+    </div>
+    <div class="panel"><h2>Scaling</h2><div id="scalingInfo"></div></div>
+  </section>
+
+  <section id="view-patterns" class="view" hidden>
+    <div class="panel"><h2>Test patterns</h2>
+      <p class="muted">Drawn locally in this window. No screenshot or screen capture is taken.
+        Open a pattern full-screen, then press Close pattern or Escape to return.</p>
+      <div class="pattern-grid">
+        <button class="pattern-card" data-pattern="bars">
+          <span class="pattern-thumb thumb-bars" aria-hidden="true"></span>
+          <strong>Colour bars</strong><br><span class="muted small">Check colour, saturation, and banding between bars.</span>
+        </button>
+        <button class="pattern-card" data-pattern="gray">
+          <span class="pattern-thumb thumb-gray" aria-hidden="true"></span>
+          <strong>Gray gradient</strong><br><span class="muted small">Check black level, white level, and smooth gradation.</span>
+        </button>
+        <button class="pattern-card" data-pattern="text">
+          <span class="pattern-thumb thumb-text" aria-hidden="true">Aa 123</span>
+          <strong>Text sharpness</strong><br><span class="muted small">Check text clarity at several sizes after a mode change.</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-guide" class="view" hidden>
+    <div class="panel"><h2>Guide</h2><div id="guideBody"></div></div>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <div class="panel"><h2>Settings</h2>
+      <label class="check block"><input type="checkbox" id="optMotion"> Reduce motion</label>
+      <label class="check block"><input type="checkbox" id="optDisconnected" checked> Show disconnected outputs</label>
+      <p class="muted small">Settings are stored only on this device. DisplayForge is fully offline and sends no data over the network.</p>
+      <button class="btn primary" id="saveSettings">Save settings</button>
+      <span id="settingsMsg" role="status"></span></div>
+  </section>
+
+  <section id="view-pro" class="view" hidden>
+    <div class="panel"><h2>Pro &amp; Sponsor</h2>
+      <p>DisplayForge is fully usable in this release. A Pro tier and sponsorship path are planned
+        architecture only: there is no checkout, no wallet address, and nothing to pay here yet.</p>
+      <p class="muted">When A.R.J publishes official Pro or sponsor details, they will appear in an
+        update and in the project repository. Do not send payment to any address claiming to
+        represent DisplayForge unless it is published there.</p>
+      <button class="btn ghost" id="githubBtn">Open A.R.J on GitHub</button></div>
+  </section>
+</main>
+
+<div id="patternOverlay" class="pattern-overlay" hidden role="dialog" aria-label="Full-screen test pattern">
+  <div class="pattern-stage" id="patternStage"></div>
+  <div class="pattern-bar">
+    <strong id="patternTitle">Test pattern</strong>
+    <span class="muted small">Press Escape or Close pattern to return.</span>
+    <button class="btn danger" id="patternClose">Close pattern</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

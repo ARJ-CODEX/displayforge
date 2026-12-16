@@ -1,0 +1,194 @@
+'use strict';
+/* DisplayForge UI smoke by A.R.J: renders every view at desktop/tablet/
+   phone sizes with hostile seeded data, checks horizontal overflow
+   (including at large font size), navigation with Back/Close, the safe
+   apply preview/confirm/keep flow, night-light preview, test patterns,
+   XSS escaping, reduced motion, and animation frame budget.
+   Run: xvfb-run -a npx electron tools/ui-smoke.js */
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failures = 0, checks = 0;
+function check(name, cond, detail = '') {
+  checks++;
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
+  if (!cond) failures++;
+}
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({
+    width: 1180, height: 860, show: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'ui-stub-preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+    },
+  });
+  await win.loadFile(path.join(__dirname, '..', 'index.html'));
+  await sleep(900);
+  const js = code => win.webContents.executeJavaScript(code);
+
+  check('overview renders session and primary',
+    await js(`document.body.innerText.includes('X11') && document.body.innerText.includes('eDP-1')`));
+  check('mock banner shown', await js(`document.body.innerText.includes('Mock mode')`));
+  check('no script injection from hostile hostname/output/label',
+    await js(`!document.querySelector('main script') && document.body.innerText.includes('<script>alert(1)</script>')`));
+
+  const sizes = [[1180, 860], [760, 900], [420, 850], [360, 740]];
+  const views = ['overview', 'displays', 'plan', 'night', 'patterns', 'guide', 'settings', 'pro'];
+  for (const [w, h] of sizes) {
+    win.setSize(w, h);
+    await sleep(220);
+    for (const v of views) {
+      await js(`document.querySelector('[data-view="${v}"]')?.click()`);
+      await sleep(130);
+      const overflow = await js(
+        `Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth`);
+      check(`no horizontal overflow ${v} @${w}px`, overflow <= 1, `overflow ${overflow}px`);
+    }
+  }
+  // Large-font pass at phone width.
+  win.setSize(420, 850); await sleep(220);
+  await js(`document.documentElement.style.fontSize = '22px'`);
+  for (const v of views) {
+    await js(`document.querySelector('[data-view="${v}"]')?.click()`);
+    await sleep(130);
+    const overflow = await js(
+      `Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth`);
+    check(`no horizontal overflow ${v} @420px large font`, overflow <= 1, `overflow ${overflow}px`);
+  }
+  await js(`document.documentElement.style.fontSize = ''`);
+
+  // Displays view: modes, DRM, screen API.
+  win.setSize(1180, 860); await sleep(250);
+  await js(`document.querySelector('[data-view="displays"]').click()`);
+  await sleep(250);
+  check('displays render modes and preferred marker', await js(
+    `document.body.innerText.includes('1920x1080') && document.body.innerText.includes('preferred')`));
+  check('DRM and screen API sections render', await js(
+    `document.body.innerText.includes('DRM connectors') && document.body.innerText.includes('scale factor 1.25')`));
+
+  // Safe apply journey: preview -> confirm gate -> apply -> countdown -> keep.
+  await js(`document.querySelector('[data-view="plan"]').click()`);
+  await sleep(250);
+  await js(`const m=document.querySelector('#planMode'); m.value='1280x720@60.00';
+            document.querySelector('#planPreviewBtn').click()`);
+  await sleep(350);
+  check('plan preview shows exact commands', await js(
+    `document.querySelector('#planPreview').innerText.includes('xrandr --output eDP-1 --mode 1280x720') &&
+     document.querySelector('#planPreview').innerText.includes('revert')`));
+  check('apply disabled until confirmation ticked', await js(
+    `document.querySelector('#planApplyBtn').disabled === true`));
+  await js(`document.querySelector('#planConfirm').click()`);
+  await sleep(150);
+  check('apply enabled after confirmation', await js(
+    `document.querySelector('#planApplyBtn').disabled === false`));
+  await js(`document.querySelector('#planApplyBtn').click()`);
+  await sleep(400);
+  check('countdown and keep/revert shown after apply', await js(
+    `document.querySelector('#planPending').innerText.includes('Keep this change') &&
+     !!document.querySelector('#countdownNum')`));
+  await js(`document.querySelector('#planKeepBtn').click()`);
+  await sleep(350);
+  check('keep confirms', await js(
+    `document.querySelector('#planPending').innerText.includes('Change kept')`));
+
+  // Night-light journey.
+  await js(`document.querySelector('[data-view="night"]').click()`);
+  await sleep(250);
+  check('scaling info renders', await js(
+    `document.body.innerText.includes('Text scaling factor') && document.body.innerText.includes('does not change desktop scaling')`));
+  await js(`document.querySelector('#nightEnabled').click();
+            document.querySelector('#nightPreviewBtn').click()`);
+  await sleep(350);
+  check('night-light preview shows gsettings commands', await js(
+    `document.querySelector('#nightPreview').innerText.includes('gsettings set org.gnome.settings-daemon.plugins.color')`));
+  await js(`document.querySelector('#nightConfirm').click()`);
+  await sleep(150);
+  await js(`document.querySelector('#nightApplyBtn').click()`);
+  await sleep(400);
+  check('night-light apply confirms', await js(
+    `document.querySelector('#nightPreview').innerText.includes('Night light is now on')`));
+
+  // Test patterns: open each, close with button and Escape.
+  await js(`document.querySelector('[data-view="patterns"]').click()`);
+  await sleep(250);
+  for (const pattern of ['bars', 'gray', 'text']) {
+    await js(`document.querySelector('[data-pattern="${pattern}"]').click()`);
+    await sleep(300);
+    check(`pattern ${pattern} opens full-screen`, await js(
+      `!document.querySelector('#patternOverlay').hidden`));
+    await js(`document.querySelector('#patternClose').click()`);
+    await sleep(200);
+    check(`pattern ${pattern} closes`, await js(
+      `document.querySelector('#patternOverlay').hidden`));
+  }
+  await js(`document.querySelector('[data-pattern="bars"]').click()`);
+  await sleep(300);
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await sleep(200);
+  check('Escape closes pattern', await js(`document.querySelector('#patternOverlay').hidden`));
+
+  // Hamburger, drawer Close, Back navigation at phone size.
+  win.setSize(380, 800); await sleep(280);
+  await js(`document.querySelector('#hamburger').click()`);
+  await sleep(300);
+  check('drawer opens', await js(`!document.querySelector('#drawer').hidden`));
+  await js(`document.querySelector('#drawerClose').click()`);
+  await sleep(200);
+  check('drawer Close button closes', await js(`document.querySelector('#drawer').hidden`));
+  await js(`document.querySelector('#hamburger').click()`);
+  await sleep(250);
+  await js(`document.querySelector('[data-view="guide"]').click()`);
+  await sleep(250);
+  check('drawer closes after navigation, guide renders', await js(
+    `document.querySelector('#drawer').hidden && document.body.innerText.includes('Data safety')`));
+  await js(`document.querySelector('#backBtn').click()`);
+  await sleep(250);
+  check('Back returns to previous view', await js(
+    `!document.querySelector('#view-patterns').hidden`));
+
+  // Rapid view switching + frame budget.
+  win.setSize(1180, 860); await sleep(250);
+  const frames = await js(`new Promise(resolve => {
+    const times = []; let last = performance.now();
+    function tick(now) { times.push(now - last); last = now;
+      if (times.length < 60) requestAnimationFrame(tick); else resolve(times); }
+    requestAnimationFrame(tick);
+    const views = ['displays','plan','night','patterns','guide','overview','displays','overview'];
+    views.forEach((v, i) => setTimeout(() =>
+      document.querySelector('[data-view="' + v + '"]')?.click(), i * 90));
+  })`);
+  const idle = await js(`new Promise(resolve => {
+    const times = []; let last = performance.now();
+    function tick(now) { times.push(now - last); last = now;
+      if (times.length < 60) requestAnimationFrame(tick); else resolve(times); }
+    requestAnimationFrame(tick);
+  })`);
+  const p95 = a => [...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)];
+  console.log(`      idle frame p95 ${p95(idle).toFixed(1)}ms (headless baseline)`);
+  check('rapid view-switch frames within 2.5x idle baseline',
+    p95(frames) < Math.max(50, p95(idle) * 2.5),
+    `p95 ${p95(frames).toFixed(1)}ms vs idle ${p95(idle).toFixed(1)}ms, max ${Math.max(...frames).toFixed(1)}ms`);
+
+  // Reduced motion.
+  await js(`document.querySelector('[data-view="settings"]').click()`);
+  await sleep(200);
+  await js(`document.querySelector('#optMotion').click(); document.querySelector('#saveSettings').click()`);
+  await sleep(300);
+  check('reduced-motion class applied and saved', await js(
+    `document.body.classList.contains('reduced-motion') && document.querySelector('#settingsMsg').textContent.includes('saved')`));
+
+  // Screenshot for visual inspection.
+  win.setSize(1180, 860);
+  await js(`document.querySelector('[data-view="overview"]').click()`);
+  await sleep(900);
+  const img = await win.capturePage();
+  const shot = path.join(__dirname, '..', 'ui-smoke-overview.png');
+  fs.writeFileSync(shot, img.toPNG());
+  console.log(`screenshot: ${shot}`);
+
+  console.log(failures ? `\nUI smoke: ${failures}/${checks} FAILURES` : `\nUI smoke: all ${checks} checks passed`);
+  app.exit(failures ? 1 : 0);
+});
