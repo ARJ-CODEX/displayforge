@@ -1,3 +1,18 @@
+# DisplayForge 1.0.1 — Release Notes
+
+Release date: December 17, 2026
+
+Permanent-test audit: output/mode/DRM-connector caps now report truncation instead of silently sampling.
+Owner and author: A.R.J
+
+Back/close law update: closing the window now asks Stay/Exit first (Stay is the default), with stronger wording naming anything unsaved or still running (a display change waiting for Keep/Revert — exiting restores the previous mode automatically first). Cleanup runs only after Exit is confirmed, so no zombie or orphaned processes are left behind. Internal navigation stays immediate unless unsaved data or a running operation would be affected.
+
+Assets: `DisplayForge-1.0.1-linux-x86_64.AppImage`, `DisplayForge-1.0.1-linux-amd64.deb`, and `SHA256SUMS`. Builds are **unsigned**; verify the checksums before running. Existing settings and user data are preserved.
+
+Similar-bug audit hardening: display commands run in their own process group and are group-killed on timeout/quit, concurrent applies can no longer overwrite the pending auto-revert record, a failed auto-revert is retained with its error and retried instead of silently dropped, applied/reverted/night-light states are verified by full read-back, CSP-blocked inline styles (including test-pattern bars and text sizes) were replaced with stylesheet classes, and settings saves use unique temporary files.
+
+---
+
 # DisplayForge 1.0.0 — Release Notes
 
 Owner: A.R.J. FORGE brand. Native Linux packages only (AppImage and Debian package, x86_64). Packages are unsigned; verify downloads with `sha256sum -c SHA256SUMS.txt`.

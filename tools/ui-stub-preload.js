@@ -4,6 +4,7 @@
    Plan flow is simulated in the stub; no real display is touched. */
 const { contextBridge } = require('electron');
 const hostile = '<script>alert(1)</script>';
+const LONG = 'X'.repeat(90); // overflow-audit hostile unbroken token
 
 function output(name, primary, enabled, x) {
   return {
@@ -11,7 +12,7 @@ function output(name, primary, enabled, x) {
     width: enabled ? 1920 : null, height: enabled ? 1080 : null,
     x: enabled ? x : null, y: enabled ? 0 : null, rotation: 'normal',
     rotationsAvailable: ['normal', 'left', 'inverted', 'right'],
-    physicalWidthMm: 344, physicalHeightMm: 194, dpi: 141.2,
+    physicalWidthMm: 9999, physicalHeightMm: 8888, dpi: 12345.678,
     currentMode: enabled ? '1920x1080' : null, currentRate: enabled ? 60.03 : null,
     preferredMode: '1920x1080',
     modes: [
@@ -19,19 +20,21 @@ function output(name, primary, enabled, x) {
         rates: [{ hz: 60.03, current: enabled, preferred: true }, { hz: 59.93, current: false, preferred: false }] },
       { name: '1280x720', width: 1280, height: 720, interlaced: false, current: false, preferred: false,
         rates: [{ hz: 60, current: false, preferred: false }] },
+      { name: '15360x8640', width: 15360, height: 8640, interlaced: false, current: false, preferred: false,
+        rates: [{ hz: 999.99, current: false, preferred: false }] },
     ],
   };
 }
 let nightLight = { available: true, mock: true, enabled: false, temperature: 2700, scheduleAutomatic: true };
 function snapshot() {
   return {
-    at: Date.now(), hostname: 'smoke-' + hostile, mock: true,
+    at: Date.now(), hostname: 'smoke-' + hostile + '-' + LONG, mock: true,
     session: { kind: 'x11', canApply: true, mock: true, note: 'Mock mode: simulated X11 session and displays.' },
     canApply: true, xrandrAvailable: true, xrandrNote: '',
-    screen: { minWidth: 320, minHeight: 200, currentWidth: 3840, currentHeight: 1080, maxWidth: 16384, maxHeight: 16384 },
+    screen: { minWidth: 320, minHeight: 200, currentWidth: 15360, currentHeight: 8640, maxWidth: 123456, maxHeight: 123456 },
     outputs: [
       output('eDP-1', true, true, 0),
-      output('HDMI-1-' + hostile, false, true, 1920),
+      output('HDMI-1-' + hostile + '-' + LONG, false, true, 1920),
       { name: 'DP-1', connected: false, primary: false, enabled: false, width: null, height: null,
         x: null, y: null, rotation: 'normal', rotationsAvailable: ['normal'],
         physicalWidthMm: null, physicalHeightMm: null, dpi: null,
@@ -40,17 +43,17 @@ function snapshot() {
     rejectedOutputs: 0,
     drm: [
       { connector: 'eDP-1', status: 'connected', connected: true, enabled: true, dpms: 'On', modes: ['1920x1080'], modeCount: 1 },
-      { connector: 'DP-1', status: 'disconnected', connected: false, enabled: false, dpms: 'Off', modes: [], modeCount: 0 },
+      { connector: 'DP-1-' + LONG, status: 'disconnected', connected: false, enabled: false, dpms: 'Off', modes: ['15360x8640'], modeCount: 123456 },
     ],
     electronDisplays: [
-      { id: 1, label: 'Built-in ' + hostile, bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      { id: 1, label: 'Built-in ' + hostile + ' ' + LONG, bounds: { x: 0, y: 0, width: 1920, height: 1080 },
         size: { width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 },
         scaleFactor: 1.25, rotation: 0, internal: true, primary: true, displayFrequency: 60 },
     ],
     nightLight,
-    scaling: { textScalingFactor: 1, interfaceScalingFactor: 0,
+    scaling: { textScalingFactor: 2.75, interfaceScalingFactor: 0,
       displays: [{ label: 'Built-in', scaleFactor: 1.25, size: { width: 1920, height: 1080 },
-        bounds: { x: 0, y: 0 }, note: 'Rendered at 1.25x: logical size 1920x1080.' }],
+        bounds: { x: 0, y: 0 }, note: 'Rendered at 1.25x: logical size 1920x1080. ' + LONG }],
       note: 'Scaling is shown for information. DisplayForge does not change desktop scaling.' },
     pendingRevert: null,
   };

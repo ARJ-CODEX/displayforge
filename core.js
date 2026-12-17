@@ -70,7 +70,8 @@ function classifySession(env) {
 /* Parses `xrandr --query` output. Lines whose output name fails strict
    validation are skipped and counted, never trusted. */
 function parseXrandr(text) {
-  const result = { screen: null, outputs: [], rejectedOutputs: 0 };
+  const result = { screen: null, outputs: [], rejectedOutputs: 0,
+    truncatedOutputs: 0, truncatedModes: 0 };
   let current = null;
   for (const rawLine of String(text || '').split('\n')) {
     const line = rawLine.replace(/\r$/, '');
@@ -88,7 +89,7 @@ function parseXrandr(text) {
       if (!m) { current = null; continue; }
       const name = m[1];
       if (!isOutputName(name)) { result.rejectedOutputs++; current = null; continue; }
-      if (result.outputs.length >= MAX_OUTPUTS) { current = null; continue; }
+      if (result.outputs.length >= MAX_OUTPUTS) { result.truncatedOutputs++; current = null; continue; }
       const hasGeometry = m[4] != null;
       current = {
         name,
@@ -129,7 +130,7 @@ function parseXrandr(text) {
       if (!current._modeIndex) current._modeIndex = new Map();
       let entry = current._modeIndex.get(mode.name);
       if (!entry) {
-        if (current.modes.length >= MAX_MODES_PER_OUTPUT) continue;
+        if (current.modes.length >= MAX_MODES_PER_OUTPUT) { result.truncatedModes++; continue; }
         entry = { name: mode.name, width: mode.width, height: mode.height,
           interlaced: mode.interlaced, rates: [], current: false, preferred: false };
         current.modes.push(entry);

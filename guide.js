@@ -2,8 +2,8 @@
 /* DisplayForge in-app guide by A.R.J. Mirrors GUIDE.md. */
 window.DISPLAYFORGE_GUIDE = [
   ['Install and start',
-   'AppImage: make the file executable (chmod +x DisplayForge-1.0.0-linux-x86_64.AppImage), then run it. ' +
-   'Debian package: sudo apt install ./DisplayForge-1.0.0-linux-amd64.deb, then launch DisplayForge from the applications menu. ' +
+   'AppImage: make the file executable (chmod +x DisplayForge-1.0.1-linux-x86_64.AppImage), then run it. ' +
+   'Debian package: sudo apt install ./DisplayForge-1.0.1-linux-amd64.deb, then launch DisplayForge from the applications menu. ' +
    'Verify downloads with sha256sum -c SHA256SUMS.txt before installing. Packages are unsigned; the checksums are the integrity check.'],
   ['Overview',
    'Session type, connected outputs, the primary display, and how many displays the application itself sees. ' +
@@ -55,4 +55,6 @@ window.DISPLAYFORGE_GUIDE = [
    'A.R.J remains the owner. No credit is added without verification and explicit consent.'],
   ['License',
    'Proprietary A.R.J License. See the LICENSE file in the repository.'],
+  ['Closing the app',
+   'Closing DisplayForge always asks first: choose Stay to keep using the app, or Exit to close it. If something could be lost or interrupted — for example a display change waiting for Keep/Revert — exiting restores the previous mode automatically first — the dialog says exactly what will happen before you decide. Stay is the safe default. Cleanup runs only after you confirm Exit, so no helper processes, timers, or half-finished operations are left behind. Moving between views inside the app stays immediate unless unsaved data or a running operation would be affected.'],
 ];

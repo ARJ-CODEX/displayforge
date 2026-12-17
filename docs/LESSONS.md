@@ -37,3 +37,64 @@ The UI smoke screenshot showed the subtitle reading "x11 session" in lowercase w
 ## 9. AppImage extract-and-run also needs a disk-backed TMPDIR here
 
 The first packaged AppImage smoke run failed silently because `--appimage-extract-and-run` extracts about 300 MB into `TMPDIR`, and `/tmp` here is a 512 MB tmpfs shared with parallel builds. The unpacked binary passed the same smoke, which isolated the failure to extraction, not the app. Fix: run packaged smoke with `TMPDIR` pointing at a workspace directory, the same fix as Debian packaging. Lesson: when the unpacked binary passes and the AppImage fails, check extraction space before suspecting the application.
+
+## Back/close law (2026-12-17, 1.0.1)
+
+- Root window close previously exited silently. The main process now intercepts `close` (`preventDefault`), asks the renderer for unsaved/running state via `window.__arjCloseState()`, merges main-process state, and shows a native Stay/Exit dialog with Stay as default/cancel. At-risk state for DisplayForge: a display change waiting for Keep/Revert — exiting restores the previous mode automatically first.
+- Cleanup (child processes, timers, auto-revert/restore where applicable) runs only after Exit is confirmed; a second close attempt while the dialog is open is ignored, and a renderer that does not answer within 1.5 s still gets the plain Stay/Exit prompt.
+- Lesson: never let `before-quit` cleanup double as the exit prompt — by then the window is already gone and the user had no choice. Prompt first, clean up second.
+
+## Similar-bug audit (2026-12-17, GameBoostForge patterns)
+
+- **Pending-record overwrite:** `applyPlan` checked `pending` before
+  `await execute(...)` and set it after, so two concurrent applies both
+  executed and the second overwrote the first's pending record and
+  auto-revert timer. Fix: apply slot claimed synchronously before any
+  await; shutdown during apply reverts immediately instead of creating
+  a pending record after exit cleanup.
+- **Spawn wrapper:** `run()` settled only on `close` and SIGKILLed only
+  the direct child on timeout. Fix: `runProcess` — own process group,
+  settle on `exit` after a pipe-drain grace, group SIGTERM→SIGKILL,
+  bounded awaited shutdown.
+- **CSP:** `style="..."` attributes (error text, panel spacing, colour
+  bars, text-pattern sizes) were blocked by `style-src 'self'`, so bars
+  rendered without backgrounds and sizes were ignored. Fix: stylesheet
+  classes for every case; CSP unchanged.
+- **Auto-revert silent failure:** a failed auto-revert dropped the
+  pending record, discarded the error, and the renderer assumed success;
+  the timer also had an `unref()` option. Fix: pending record retained
+  with `lastError`, bounded retries (3), snapshot/renderer report the
+  failure, timer always ref'd.
+- **Read-back:** applies/reverts/night-light were trusted on exit code
+  alone. Fix: re-read outputs and verify every expected field (enabled,
+  mode, rate, rotation, primary) and both night-light values; mismatch
+  rolls back.
+- **Path guard:** not applicable to renderer input (no renderer file
+  paths; DRM names validated, export path from the save dialog).
+- **Residual (re-audit):** during an in-flight revert the pending record
+  is temporarily taken, so a new apply could claim the slot and collide
+  with the retained record/retry timer. Fix: `reverting` guard refuses
+  plan/apply until the attempt finishes; shutdown waits for it too.
+
+- **Overflow audit 2026-12-17:** the Displays detail heading (`.detail-head h2`) had no `overflow-wrap`, so a long unbroken output name stretched the panel to 1201px and overflowed the document at 800/1024/1280px. Fix: appended overflow guard to
+  `style.css` (`overflow-wrap:anywhere` on headings/card values/muted text/kv
+  labels, `word-break:normal` on card values, wrapping pills, `min-width:0`
+  / `min-width:min(220px,100%)` on flex/grid children, `max-width:100%` on
+  gauge name/media/controls). Regression: `tools/ui-smoke.js` now audits every
+  view at 800x600, 1024x768 and 1280x800 at default root font and root
+  font-size 22px with hostile long unbroken names/numbers in
+  `tools/ui-stub-preload.js`, asserting document scrollWidth, visible element
+  bounding boxes inside the viewport, text containers not overflowing
+  (ellipsis/scroll wrappers allowed), and big numbers/gauges inside their
+  cards; failures save screenshots to
+  `~/workspace/desktop-overflow-audit-2026-12-17-shots/<app>/`. Also: xvfb
+  `setSize` races (renderer briefly at innerWidth 0) caused false overflow
+  failures; the smoke now polls `innerWidth` before measuring.
+
+- **Permanent-test audit group D 2026-12-17:** claim, pending-revert
+  protection, retrying auto-revert and read-back already existed; xrandr
+  output (64) / mode (512) caps and the DRM connector cap (128, sliced
+  before filtering connector dirs) were silent. Fix: truncated counters in
+  parser + snapshot + banner; DRM dirs filtered before the cap.
+  Regression: `tests/permanent-audit.test.mjs`. Real display mode apply /
+  auto-revert on physical hardware remains untested (E4 pending).

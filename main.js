@@ -22,7 +22,7 @@ async function loadSettings() {
 async function saveSettings(next) {
   settings = core.validateSettings(next);
   await fsp.mkdir(path.dirname(settingsPath()), { recursive: true });
-  const tmp = settingsPath() + '.tmp';
+  const tmp = settingsPath() + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 10); // unique: concurrent saves never overwrite each other
   await fsp.writeFile(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
   await fsp.rename(tmp, settingsPath());
   return settings;
@@ -43,6 +43,82 @@ function electronDisplays() {
   } catch { return []; }
 }
 
+
+/* ---------- Back/close law (2026-12-17) ----------
+   Closing the window from the root screen always asks Stay/Exit first
+   (Stay is the default). Unsaved data or a running operation gets
+   stronger wording naming exactly what would be lost or stopped.
+   Cleanup (child processes, timers, auto-revert/restore) runs only
+   after Exit is confirmed, so a confirmed exit leaves no zombie or
+   orphaned processes behind. Internal navigation stays immediate
+   unless unsaved data or a running operation is involved. */
+let arjAllowClose = false;
+let arjClosePromptOpen = false;
+const arjMainCloseState = () => {
+    const pending = engine.pendingStatus();
+    if (pending) return { running: true, detail: 'A display change on ' + pending.output +
+      ' is waiting for Keep/Revert (' + pending.secondsLeft + ' seconds left). ' +
+      'If you exit, the previous display mode is restored automatically first.' };
+    if (engine.activeChildCount() > 0)
+      return { running: true, detail: 'A display command is still running and will be stopped.' };
+    return null;
+  };
+const arjCleanupBeforeExit = async () => { await engine.shutdown(); };
+async function arjRendererCloseState(target) {
+  try {
+    if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return null;
+    return await Promise.race([
+      target.webContents.executeJavaScript(
+        'window.__arjCloseState ? window.__arjCloseState() : null'),
+      new Promise(resolve => setTimeout(() => resolve(null), 1500)),
+    ]);
+  } catch { return null; }
+}
+function installCloseGuard(target) {
+  target.on('close', event => {
+    if (arjAllowClose) return;
+    event.preventDefault();
+    if (arjClosePromptOpen) return;
+    arjClosePromptOpen = true;
+    void (async () => {
+      try {
+        const states = [await arjRendererCloseState(target)];
+        try { states.push(arjMainCloseState ? arjMainCloseState() : null); } catch {}
+        const details = [];
+        let dirty = false;
+        let running = false;
+        for (const state of states) {
+          if (!state || typeof state !== 'object') continue;
+          if (state.dirty) dirty = true;
+          if (state.running) running = true;
+          if (typeof state.detail === 'string' && state.detail.trim() &&
+              !details.includes(state.detail.trim())) details.push(state.detail.trim());
+        }
+        const atRisk = dirty || running || details.length > 0;
+        const { response } = await dialog.showMessageBox(target, {
+          type: atRisk ? 'warning' : 'question',
+          title: 'Exit DisplayForge?',
+          message: atRisk
+            ? 'Exit DisplayForge and discard or stop what is in progress?'
+            : 'Exit DisplayForge?',
+          detail: details.length ? details.join('\n\n')
+            : 'Choose Stay to keep using DisplayForge, or Exit to close it.',
+          buttons: ['Stay', 'Exit'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        });
+        if (response !== 1) return;
+        try { await arjCleanupBeforeExit(); } catch {}
+        arjAllowClose = true;
+        if (!target.isDestroyed()) target.close();
+      } finally {
+        arjClosePromptOpen = false;
+      }
+    })();
+  });
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1220, height: 860, minWidth: 380, minHeight: 560,
@@ -56,6 +132,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('closed', () => { win = null; });
+  installCloseGuard(win);
   if (process.env.DISPLAYFORGE_UI_SMOKE === '1') {
     win.webContents.once('did-finish-load', () => { void uiSmoke(); });
   }

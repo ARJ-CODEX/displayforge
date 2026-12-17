@@ -56,6 +56,15 @@ main{max-width:1180px;margin:0 auto;padding:20px 18px 48px}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));
   border-radius:99px;transition:width .5s ease}
 .bar.hot>i{background:linear-gradient(90deg,#a8121c,var(--red2))}
+.panel-spaced{margin-bottom:12px}
+.error-text{color:var(--red2);font-weight:600}
+.pattern-bar-0{background:#e8b33c}.pattern-bar-1{background:#e0232e}
+.pattern-bar-2{background:#f6d27a}.pattern-bar-3{background:#7a1016}
+.pattern-bar-4{background:#2c2c34}.pattern-bar-5{background:#c98f1d}
+.pattern-bar-6{background:#101014}
+.pattern-size-32{font-size:32px}.pattern-size-24{font-size:24px}
+.pattern-size-18{font-size:18px}.pattern-size-16{font-size:16px}
+.pattern-size-14{font-size:14px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   padding:18px;margin-bottom:16px;min-width:0}
 .panel h2{margin:0 0 12px;font-size:20px;color:var(--gold2)}
@@ -177,3 +186,21 @@ input[type=number]{width:84px}
   padding:12px 16px;background:#0e0e11;border-top:1px solid var(--line)}
 input[type=range]{accent-color:var(--red);min-height:44px;width:100%}
 @media(max-width:560px){.countdown{font-size:36px}.pattern-text .big{font-size:40px}}
+
+/* Overflow audit 2026-12-17 (A.R.J): hostile long device names/numbers must
+   never push text, controls, big numbers or gauges outside their frames at
+   800x600 / 1024x768 / 1280x800 or root font-size 22px. Long unbroken tokens
+   wrap anywhere instead of overflowing; flex/grid children may shrink. */
+.panel,.card,.device-card,.iface-card,.battery-card,.tip,.guide-item,
+.detail-head>*,.panel-head>*,.head>*{min-width:0}
+.panel h2,.panel h3,.detail-head h2,.device-card .name,.iface-card .name,
+.battery-card h3{overflow-wrap:anywhere;min-width:0}
+.card .value{overflow-wrap:anywhere;word-break:normal}
+.card .label,.card .sub,.muted,.small,.legend,.guide-item p,.tip p,
+.kv span,.kv dt,.kv dd,.kv b,#gaugeName{overflow-wrap:anywhere}
+#gaugeName{max-width:100%}
+.gauge-panel>*{max-width:100%}
+.list-row .grow,.device-card .grow{min-width:min(220px,100%)}
+.pill{white-space:normal;overflow-wrap:anywhere;text-align:center}
+.btn{overflow-wrap:anywhere}
+select,input,img,svg,canvas{max-width:100%}

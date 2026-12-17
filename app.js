@@ -115,6 +115,13 @@ function renderSnap(s) {
     banners.push(`<div class="banner red"><strong>Change pending.</strong> ${esc(s.pendingRevert.output)} ` +
       `reverts in ${fmtInt(s.pendingRevert.secondsLeft)} seconds unless kept in Modes &amp; Safe Apply.</div>`);
   }
+  if (s.truncatedOutputs || s.truncatedModes || s.drmTruncated) {
+    banners.push('<div class="banner"><strong>List truncated.</strong> ' +
+      esc([s.truncatedOutputs ? s.truncatedOutputs + ' output(s) beyond the safety cap are not shown' : '',
+        s.truncatedModes ? s.truncatedModes + ' mode(s) beyond the safety cap are not shown' : '',
+        s.drmTruncated ? 'DRM connectors truncated from ' + fmtInt(s.drmTotalConnectors) : '']
+        .filter(Boolean).join('; ')) + '.</div>');
+  }
   $('banner').innerHTML = banners.join('');
 
   $('statCards').innerHTML = [
@@ -163,7 +170,7 @@ function renderDisplays(s) {
       `<tr><td>${esc(m.name)}${m.interlaced ? ' (interlaced)' : ''}</td>` +
       `<td>${m.rates.map(r => `${r.hz.toFixed(2)}${r.current ? ' *' : ''}${r.preferred ? ' +' : ''}`).join(', ')} Hz</td>` +
       `<td>${m.current ? '<span class="pill primary">current</span>' : ''} ${m.preferred ? '<span class="pill">preferred</span>' : ''}</td></tr>`).join('');
-    return `<div class="panel" style="margin-bottom:12px">
+    return `<div class="panel panel-spaced">
       <div class="detail-head"><h2>${esc(o.name)}</h2><span>${outputPills(o)}</span></div>
       <dl class="kv">
         <dt>State</dt><dd>${outputSummaryLine(o)}</dd>
@@ -245,7 +252,7 @@ $('planPreviewBtn').addEventListener('click', async () => {
   });
   if (!result.ok) {
     activePlan = null;
-    $('planPreview').innerHTML = `<p class="error" style="color:var(--red2);font-weight:600">${esc(result.error)}</p>`;
+    $('planPreview').innerHTML = `<p class="error-text">${esc(result.error)}</p>`;
     return;
   }
   activePlan = result;
@@ -277,7 +284,7 @@ async function applyActivePlan() {
   const result = await api.planApply(activePlan.token, $('planConfirm').checked === true);
   activePlan = null;
   if (!result.ok) {
-    $('planPreview').innerHTML = `<p style="color:var(--red2);font-weight:600">${esc(result.error)}</p>`;
+    $('planPreview').innerHTML = `<p class="error-text">${esc(result.error)}</p>`;
     return;
   }
   $('planPreview').innerHTML = '';
@@ -292,8 +299,15 @@ async function applyActivePlan() {
     if (countdownLeft <= 0) {
       clearInterval(countdownTimer); countdownTimer = null;
       pendingKeepToken = null;
-      $('planPending').innerHTML = '<p class="muted">No confirmation received, so the previous display mode was restored automatically.</p>';
-      void refresh();
+      void (async () => {
+        await refresh();
+        const pending = lastSnap && lastSnap.pendingRevert;
+        $('planPending').innerHTML = pending
+          ? '<p class="error-text">Automatic revert has not completed yet' +
+            (pending.lastError ? ` (${esc(pending.lastError)})` : '') +
+            '. DisplayForge will retry; if the screen is unreadable, wait for the retry or use your desktop display settings.</p>'
+          : '<p class="muted">No confirmation received, so the previous display mode was restored automatically.</p>';
+      })();
     }
   }, 1000);
   void refresh();
@@ -313,7 +327,7 @@ function renderPending(result) {
     clearInterval(countdownTimer); countdownTimer = null; pendingKeepToken = null;
     $('planPending').innerHTML = r.ok
       ? '<p>Change kept.</p>'
-      : `<p style="color:var(--red2);font-weight:600">${esc(r.error)}</p>`;
+      : `<p class="error-text">${esc(r.error)}</p>`;
     void refresh();
   });
   $('planRevertBtn').addEventListener('click', async () => {
@@ -321,7 +335,7 @@ function renderPending(result) {
     clearInterval(countdownTimer); countdownTimer = null; pendingKeepToken = null;
     $('planPending').innerHTML = r.ok
       ? '<p>Reverted to the previous display mode.</p>'
-      : `<p style="color:var(--red2);font-weight:600">${esc(r.error)}</p>`;
+      : `<p class="error-text">${esc(r.error)}</p>`;
     void refresh();
   });
 }
@@ -363,7 +377,7 @@ $('nightPreviewBtn').addEventListener('click', async () => {
   });
   if (!result.ok) {
     activeNightPlan = null;
-    $('nightPreview').innerHTML = `<p style="color:var(--red2);font-weight:600">${esc(result.error)}</p>`;
+    $('nightPreview').innerHTML = `<p class="error-text">${esc(result.error)}</p>`;
     return;
   }
   activeNightPlan = result;
@@ -391,7 +405,7 @@ $('nightPreviewBtn').addEventListener('click', async () => {
     activeNightPlan = null;
     $('nightPreview').innerHTML = r.ok
       ? `<p>Night light is now ${r.enabled ? 'on' : 'off'} at ${fmtInt(r.temperature)} K.${r.mock ? ' (Mock mode: simulated.)' : ''}</p>`
-      : `<p style="color:var(--red2);font-weight:600">${esc(r.error)}</p>`;
+      : `<p class="error-text">${esc(r.error)}</p>`;
     void refresh();
   });
 });
@@ -401,15 +415,15 @@ const PATTERNS = {
   bars: {
     title: 'Colour bars',
     html: '<div class="pattern-bars">' +
-      ['#e8b33c', '#e0232e', '#f6d27a', '#7a1016', '#2c2c34', '#c98f1d', '#101014']
-        .map(c => `<div style="background:${c}"></div>`).join('') + '</div>',
+      [0, 1, 2, 3, 4, 5, 6]
+        .map(i => `<div class="pattern-bar-${i}"></div>`).join('') + '</div>',
   },
   gray: { title: 'Gray gradient', html: '<div class="pattern-gray"></div>' },
   text: {
     title: 'Text sharpness',
     html: '<div class="pattern-text"><p class="big">DisplayForge Aa 123</p>' +
       [32, 24, 18, 16, 14].map(size =>
-        `<p style="font-size:${size}px">The quick brown fox jumps over the lazy dog 0123456789 (${size} px)</p>`).join('') +
+        `<p class="pattern-size-${size}">The quick brown fox jumps over the lazy dog 0123456789 (${size} px)</p>`).join('') +
       '<p>Text should be crisp with no colour fringing. If it looks blurred, check that the mode matches the display native resolution and that scaling is correct.</p></div>',
   },
 };
@@ -468,6 +482,7 @@ async function refresh() {
   try {
     const snap = await api.snapshot();
     renderSnap(snap);
+    return snap;
     $('liveDot').classList.remove('paused');
   } catch (e) {
     $('liveDot').classList.add('paused');
@@ -482,3 +497,18 @@ async function refresh() {
   showView('overview', false);
   await refresh();
 })();
+
+/* Back/close law (2026-12-17): report unsaved/running state to the
+   main process, which asks Stay/Exit before the window closes. */
+window.__arjCloseState = () => {
+  const details = [];
+  let running = false;
+  if (pendingKeepToken) { running = true;
+    details.push('A display change is waiting for Keep/Revert. If you exit, the previous display mode is restored automatically first.'); }
+  if (activePlan || activeNightPlan)
+    details.push('A previewed display or night-light plan has not been applied; exiting discards that preview and changes nothing.');
+  if ($('optMotion').checked !== !!settings.reducedMotion ||
+      $('optDisconnected').checked !== !!settings.showDisconnected)
+    details.push('Settings changes have not been saved.');
+  return { dirty: details.length > 0 && !running, running, detail: details.join(' ') };
+};
