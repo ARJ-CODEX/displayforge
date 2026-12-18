@@ -121,7 +121,7 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 /* NetworkForge additions by A.R.J */
 .drawer-head{display:flex;align-items:center;justify-content:space-between;color:var(--gold2);
   font-weight:700;font-size:18px;padding:4px 4px 12px}
-.drawer{padding-top:16px}
+.drawer{padding-top:16px;overflow-y:auto}
 input[type=text]{background:var(--surface2);color:var(--text);border:1px solid var(--line);
   border-radius:9px;padding:10px 12px;font-size:15px;min-height:44px;flex:1;min-width:min(260px,100%)}
 input[type=number]{width:84px}

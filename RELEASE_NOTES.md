@@ -1,3 +1,16 @@
+# DisplayForge 1.0.2 — Release Notes
+
+Release date: December 18, 2026
+Owner and author: A.R.J
+
+Scrollability audit fix: the navigation drawer now scrolls internally (`overflow-y: auto`), so menu items below the window height are reachable at short window heights and larger font sizes. No other behaviour changed in this release.
+
+Assets: `DisplayForge-1.0.2-linux-x86_64.AppImage`, `DisplayForge-1.0.2-linux-amd64.deb`, and `SHA256SUMS`. Builds are **unsigned**; verify the checksums before running. Existing settings and user data are preserved.
+
+Honest limits: this build was tested with the automated test suite and packaged-build verification in the build environment; real Ubuntu desktop hardware testing is still pending.
+
+---
+
 # DisplayForge 1.0.1 — Release Notes
 
 Release date: December 17, 2026

@@ -1,11 +1,11 @@
 # DisplayForge Guide
 
-Owner: A.R.J. FORGE brand. Version 1.0.1.
+Owner: A.R.J. FORGE brand. Version 1.0.2.
 
 ## Install and start
 
-AppImage: make the file executable (`chmod +x DisplayForge-1.0.1-linux-x86_64.AppImage`), then run it.
-Debian package: `sudo apt install ./DisplayForge-1.0.1-linux-amd64.deb`, then launch DisplayForge from the applications menu.
+AppImage: make the file executable (`chmod +x DisplayForge-1.0.2-linux-x86_64.AppImage`), then run it.
+Debian package: `sudo apt install ./DisplayForge-1.0.2-linux-amd64.deb`, then launch DisplayForge from the applications menu.
 Verify downloads with `sha256sum -c SHA256SUMS.txt` before installing. Packages are unsigned; the checksums are the integrity check.
 
 ## Overview

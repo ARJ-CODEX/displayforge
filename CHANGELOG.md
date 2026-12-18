@@ -1,5 +1,10 @@
 # Changelog — DisplayForge
 
+## 1.0.2 — December 18, 2026
+
+- Scrollability audit fix (2026-12-18): the navigation drawer now scrolls internally (`overflow-y: auto`), so menu items below the window height are reachable at short window heights and larger font sizes.
+- Guide and version references updated. Native Linux AppImage and `.deb` rebuilt, unsigned, with SHA256SUMS. Real Ubuntu desktop hardware testing is still pending.
+
 ## 1.0.1 — December 17, 2026
 
 - Similar-bug audit hardening: process-group runner with exit-settle and group kill, concurrent applies and applies during an in-flight revert cannot overwrite the pending auto-revert record, failed auto-reverts are retained with their error and retried, full read-back verification, CSP inline styles replaced with stylesheet classes, and unique settings temporary files.

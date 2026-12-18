@@ -2,8 +2,8 @@
 /* DisplayForge in-app guide by A.R.J. Mirrors GUIDE.md. */
 window.DISPLAYFORGE_GUIDE = [
   ['Install and start',
-   'AppImage: make the file executable (chmod +x DisplayForge-1.0.1-linux-x86_64.AppImage), then run it. ' +
-   'Debian package: sudo apt install ./DisplayForge-1.0.1-linux-amd64.deb, then launch DisplayForge from the applications menu. ' +
+   'AppImage: make the file executable (chmod +x DisplayForge-1.0.2-linux-x86_64.AppImage), then run it. ' +
+   'Debian package: sudo apt install ./DisplayForge-1.0.2-linux-amd64.deb, then launch DisplayForge from the applications menu. ' +
    'Verify downloads with sha256sum -c SHA256SUMS.txt before installing. Packages are unsigned; the checksums are the integrity check.'],
   ['Overview',
    'Session type, connected outputs, the primary display, and how many displays the application itself sees. ' +

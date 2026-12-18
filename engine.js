@@ -618,7 +618,7 @@ function createEngine(options = {}) {
   }
 
   function buildReport(snap) {
-    return { app: 'DisplayForge', owner: 'A.R.J', brand: 'FORGE', version: '1.0.1',
+    return { app: 'DisplayForge', owner: 'A.R.J', brand: 'FORGE', version: '1.0.2',
       generatedAt: new Date(snap.at).toISOString(), hostname: snap.hostname,
       mock: snap.mock, session: snap.session, screen: snap.screen,
       outputs: snap.outputs, drm: snap.drm, electronDisplays: snap.electronDisplays,
