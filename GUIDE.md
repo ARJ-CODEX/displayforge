@@ -6,12 +6,13 @@ Owner: A.R.J. FORGE brand. Version 1.0.2.
 
 AppImage: make the file executable (`chmod +x DisplayForge-1.0.2-linux-x86_64.AppImage`), then run it.
 Debian package: `sudo apt install ./DisplayForge-1.0.2-linux-amd64.deb`, then launch DisplayForge from the applications menu.
-Verify downloads with `sha256sum -c SHA256SUMS.txt` before installing. Packages are unsigned; the checksums are the integrity check.
+Verify downloads with `sha256sum -c SHA256SUMS` before installing. Packages are unsigned; the checksums are the integrity check.
 
 ## Overview
 
 Session type, connected outputs, the primary display, and how many displays the application itself sees.
 Banners explain mock mode and Wayland read-only mode plainly. Export a full display report as text or JSON from here.
+The navigation menu footer has three circular A.R.J link icons — GitHub, the A.R.J apps page, and the support page — which open in your browser.
 
 ## Displays
 
@@ -26,8 +27,10 @@ Press Preview plan to see the exact xrandr command and the exact revert command.
 Tick the confirmation box and press Apply to run it. A 15-second countdown then starts: press Keep change to stay,
 press Revert now to go back immediately, or do nothing and DisplayForge reverts automatically.
 Plans expire after 120 seconds and each plan can be used only once. Only modes and rates the display itself reports can be applied.
+Changing any choice discards the preview, and DisplayForge re-checks the display state at apply time: if the monitor was unplugged, its current mode or reflection changed, or the primary display changed since the preview, nothing is applied and you are asked to preview again. Auto-revert also restores the previous primary display, verified by read-back. If applying fails part-way, DisplayForge verifies the previous mode is still active or restores it, and keeps retrying if restoring fails; it never claims a restore it could not verify.
 If the screen becomes unreadable after applying, do nothing: the previous mode returns automatically after 15 seconds.
 Quitting DisplayForge during the countdown reverts first.
+If automatic revert fails and retries are exhausted, the banner offers Retry revert and Keep current mode, so display changes are never locked for the whole session. Turning on an output that was off places it at position 0x0, shown in the preview.
 
 ## Wayland: read-only by design
 
@@ -38,14 +41,14 @@ Use your desktop display settings to change modes there. The same read-only rule
 ## Night light and scaling
 
 When the desktop night-light settings schema is present, DisplayForge shows whether night light is on and its colour temperature.
-Choose a new state and temperature, preview the exact gsettings commands, confirm, and apply. If part of the change fails, previous values are restored where known.
+Choose a new state and temperature, preview the exact gsettings commands, confirm, and apply. If part of the change fails, previous values are restored where known and the restore is verified by read-back before DisplayForge reports it.
 Scaling information (text scaling factor, interface scaling factor, and each display scale factor) is shown for information only;
 DisplayForge does not change desktop scaling.
 
 ## Test patterns
 
 Full-screen colour bars, a gray gradient, and a text sharpness pattern, drawn locally with no screenshot and no capture of your screen.
-Use them to check colour, banding, and text clarity after a mode change. Press Close pattern or Escape to leave.
+Use them to check colour, banding, and text clarity after a mode change. Click the pattern, press Escape, or press Close pattern to leave.
 
 ## Export report
 
@@ -62,13 +65,13 @@ type is sized for readability, and the system reduced-motion preference is respe
 DisplayForge reads xrandr output and standard Linux files (`/sys/class/drm`) and runs only fixed system commands (`xrandr`, `gsettings`)
 with validated argument arrays and no shell. It is fully offline and sends no data over the network. It requests no administrator rights.
 Display changes need a previewed, confirmed, single-use plan and auto-revert after 15 seconds unless you keep them.
-Quitting during the countdown reverts first. On close, timers stop and every child process is terminated; no zombie or orphaned processes remain.
+Quitting during the countdown reverts first; if that revert fails, DisplayForge says so and asks whether to stay (it keeps retrying) or exit anyway, instead of reporting a clean exit. On close, timers stop and every child process is terminated; no zombie or orphaned processes remain.
 Mock mode (`DISPLAYFORGE_MOCK=1`) simulates displays for testing and never touches a real display.
 
 ## Pro and sponsorship
 
 Planned architecture only in this release: no checkout, no wallet address, and no paid feature is required.
-Official details will be published by A.R.J when available.
+Official details will be published when available.
 
 ## Troubleshooting
 

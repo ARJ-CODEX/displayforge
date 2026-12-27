@@ -231,6 +231,49 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('#hamburger').click()`);
   await sleep(300);
   check('drawer opens', await js(`!document.querySelector('#drawer').hidden`));
+  // A.R.J link icons: menu footer only, circular, labelled, loaded,
+  // inside the drawer, overlapping no nav item, © A.R.J below them.
+  const icons = await js(`(() => {
+    const links = [...document.querySelectorAll('.arj-links a')];
+    const drawer = document.querySelector('#drawer').getBoundingClientRect();
+    const copy = document.querySelector('.arj-copy');
+    const overlap = (a, b) => a.left < b.right && a.right > b.left &&
+      a.top < b.bottom && a.bottom > b.top;
+    const navs = [...document.querySelectorAll('.nav-item')]
+      .map(e => e.getBoundingClientRect());
+    return {
+      count: links.length,
+      hrefs: links.map(a => a.href),
+      labels: links.map(a => a.getAttribute('aria-label')),
+      sizes: links.map(a => { const r = a.getBoundingClientRect();
+        return [Math.round(r.width), Math.round(r.height)]; }),
+      inside: links.every(a => { const r = a.getBoundingClientRect();
+        return r.left >= drawer.left && r.right <= drawer.right &&
+          r.top >= drawer.top && r.bottom <= drawer.bottom; }),
+      overlapsNav: links.some(a => navs.some(n =>
+        overlap(a.getBoundingClientRect(), n))),
+      imgsLoaded: [...document.querySelectorAll('.arj-links img')]
+        .every(i => i.complete && i.naturalWidth > 0),
+      copy: copy && copy.textContent.trim(),
+      copyBelow: !!copy && links.every(a =>
+        copy.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1),
+      focusable: links.every(a => { a.focus();
+        return document.activeElement === a; }),
+    };
+  })()`);
+  check('three A.R.J icons in menu footer with labels and targets >=44px',
+    icons.count === 3 && icons.labels.every(Boolean) &&
+    icons.sizes.every(([w, h]) => w >= 44 && h >= 44),
+    JSON.stringify(icons.sizes));
+  check('A.R.J icon hrefs exact', JSON.stringify(icons.hrefs) === JSON.stringify([
+    'https://github.com/ARJ-CODEX', 'https://arj-apps.pages.dev/',
+    'https://arj-donate.pages.dev/']), icons.hrefs.join(' '));
+  check('A.R.J icons inside drawer, no nav overlap, images loaded',
+    icons.inside && !icons.overlapsNav && icons.imgsLoaded);
+  check('© A.R.J below icons, icons keyboard-focusable',
+    icons.copy === '© A.R.J' && icons.copyBelow && icons.focusable);
+  const drawerImg = await win.capturePage();
+  fs.writeFileSync(path.join(__dirname, '..', 'ui-smoke-drawer.png'), drawerImg.toPNG());
   await js(`document.querySelector('#drawerClose').click()`);
   await sleep(200);
   check('drawer Close button closes', await js(`document.querySelector('#drawer').hidden`));

@@ -81,7 +81,8 @@ fn main() {
             }
             if let Some((width, height)) = parse_mode(fields[0]) {
                 // At least one valid rate is required, as in core.js.
-                let has_rate = fields[1..].iter().any(|token| {
+                // Same 64 rate-token examination bound as core.js.
+                let has_rate = fields[1..].iter().take(64).any(|token| {
                     let rate = token.trim_end_matches(['*', '+']);
                     rate.parse::<f64>().map(|hz| (1.0..=1000.0).contains(&hz)).unwrap_or(false)
                 });

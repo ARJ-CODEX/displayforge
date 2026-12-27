@@ -2,7 +2,7 @@
 
 FORGE brand. Owner and author: A.R.J. Official GitHub: https://github.com/ARJ-CODEX — repository: https://github.com/ARJ-CODEX/displayforge
 
-DisplayForge is a native Ubuntu/Linux display manager by A.R.J, published under the FORGE brand.
+DisplayForge is a native Ubuntu/Linux display manager, published under the FORGE brand.
 
 It shows every display output with connection state, primary flag, resolution, position, rotation, refresh rate, physical size, and approximate DPI; the complete mode list each display itself offers; DRM connectors from `/sys/class/drm`; and the displays reported by the application screen API, including scale factor. On X11 it applies mode changes safely: exact `xrandr` command preview, explicit confirmation, and a 15-second auto-revert countdown unless you keep the change. On Wayland it fails closed and is read-only, because the compositor owns display layout there.
 
@@ -13,13 +13,13 @@ Downloadable native packages only (no web/PWA release):
 - **AppImage:** make executable (`chmod +x DisplayForge-*.AppImage`) and run it.
 - **Debian package:** `sudo apt install ./DisplayForge-*.deb`
 
-Verify downloads against `SHA256SUMS.txt` in the release folder: `sha256sum -c SHA256SUMS.txt`. Packages are unsigned; the checksums are the integrity check.
+Verify downloads against `SHA256SUMS` in the release folder: `sha256sum -c SHA256SUMS`. Packages are unsigned; the checksums are the integrity check.
 
 ## Features
 
 - Overview: session type (X11/Wayland), connected outputs, primary display, night-light state, screen size, text/JSON report export
 - Displays: per-output detail with full mode and refresh-rate lists (current and preferred marked), DRM connectors, screen API displays with scale factor and rotation
-- Modes & Safe Apply (X11): choose only modes/rates/rotations the display itself reports; exact apply and revert command preview; single-use plan token expiring after 120 seconds; confirmation required; 15-second auto-revert countdown with Keep / Revert now; quitting during the countdown reverts first
+- Modes & Safe Apply (X11): choose only modes/rates/rotations the display itself reports; exact apply and revert command preview; single-use plan token expiring after 120 seconds; confirmation required; 15-second auto-revert countdown with Keep / Revert now; quitting during the countdown reverts first; apply-time drift re-check (mode, reflection, primary) refuses stale previews, and every restore is verified by read-back before it is reported
 - Wayland: read-only by design, with a plain explanation; the same fail-closed rule applies without a graphical session or without `xrandr`
 - Night light / blue light: state and colour temperature via `gsettings` when the desktop schema is present, with preview, confirmation, and rollback on partial failure; honest unavailable message otherwise
 - Scaling information: text scaling factor, interface scaling factor, per-display scale factor (information only; desktop scaling is not changed)

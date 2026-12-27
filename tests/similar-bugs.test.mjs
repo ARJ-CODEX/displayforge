@@ -111,7 +111,7 @@ test('apply during an in-flight revert cannot overwrite the pending record', asy
   };
   const engine = createEngine({ mock: false, env: { DISPLAY: ':0' }, runner,
     xrandrPath: '/usr/bin/xrandr', gsettingsPath: '/usr/bin/gsettings',
-    drmRoot: '/nonexistent-displayforge-drm', revertMs: 60000, revertRetryMs: 60000 });
+    drmRoot: '/nonexistent-displayforge-drm', revertMs: 60000, revertRetryMs: 20 });
   const p1 = await engine.createPlan({ output: 'eDP-1', mode: '1280x720' });
   const p2 = await engine.createPlan({ output: 'eDP-1', mode: '1280x720' });
   assert.ok(p1.ok && p2.ok);
@@ -125,5 +125,7 @@ test('apply during an in-flight revert cannot overwrite the pending record', asy
   const pending = engine.pendingStatus();
   assert.ok(pending && /revert boom/.test(pending.lastError),
     'failed revert record retained, not overwritten');
-  await engine.shutdown();
+  const shut = await engine.shutdown();
+  assert.equal(shut.ok, false, 'failed quit-revert reported, record retained');
+  await sleep(200); // bounded retries exhaust; no ref'd timer left behind
 });

@@ -169,7 +169,7 @@ input[type=number]{width:84px}
 .pattern-card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface2);
   color:var(--text);font:inherit;text-align:left;cursor:pointer;min-width:0}
 .pattern-card:hover{border-color:var(--gold)}
-.pattern-thumb{height:84px;border-radius:8px;margin-bottom:10px;border:1px solid var(--line);overflow:hidden}
+.pattern-thumb{display:block;height:84px;border-radius:8px;margin-bottom:10px;border:1px solid var(--line);overflow:hidden}
 .thumb-bars{background:linear-gradient(90deg,#e8b33c 0 20%,#e0232e 20% 40%,#f6d27a 40% 60%,#7a1016 60% 80%,#2c2c34 80% 100%)}
 .thumb-gray{background:linear-gradient(90deg,#000,#3a3a3a 25%,#6e6e6e 50%,#a8a8a8 75%,#e8e2d4)}
 .thumb-text{background:#101014;color:#f2e9d8;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
@@ -204,3 +204,16 @@ input[type=range]{accent-color:var(--red);min-height:44px;width:100%}
 .pill{white-space:normal;overflow-wrap:anywhere;text-align:center}
 .btn{overflow-wrap:anywhere}
 select,input,img,svg,canvas{max-width:100%}
+
+/* A.R.J link icons: menu (drawer) footer only on this Linux desktop app,
+   no bottom footer bar. Circular icons overlap nothing. */
+.arj-links{display:flex;align-items:center;justify-content:center;gap:14px}
+.arj-links a{width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#f6d365;background:linear-gradient(160deg,#23232f,#101016);border:1px solid rgba(232,183,58,.55);box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,240,190,.28);transition:transform .18s ease}
+.arj-links a:hover{transform:translateY(-2px) scale(1.04);border-color:#e01e2b}
+.arj-links a:active{transform:scale(.93)}
+.arj-links a:focus-visible{outline:2px solid #f6d365;outline-offset:3px}
+.arj-links svg{width:25px;height:25px;fill:currentColor}
+.arj-links img{width:100%;height:100%;object-fit:cover;display:block}
+.drawer-foot .arj-links{margin:14px 0 2px}
+.arj-copy{margin:5px 0 0;text-align:center;color:#aa9c78;font-size:11px;line-height:1.2;letter-spacing:.4px}
+@media(prefers-reduced-motion:reduce){.arj-links a{transition:none}}

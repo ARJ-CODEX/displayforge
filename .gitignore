@@ -7,3 +7,7 @@ bin/
 *.AppImage
 *.deb
 *.log
+coverage/
+*.tmp-*
+ui-smoke*.png
+.sim-home/

@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('displayForge', {
   planCancel: token => ipcRenderer.invoke('df:plan-cancel', { token }),
   planKeep: keepToken => ipcRenderer.invoke('df:plan-keep', { keepToken }),
   planRevert: keepToken => ipcRenderer.invoke('df:plan-revert', { keepToken }),
+  planRetry: () => ipcRenderer.invoke('df:plan-retry', {}),
+  planResolve: () => ipcRenderer.invoke('df:plan-resolve', {}),
   exportReport: kind => ipcRenderer.invoke('df:export', { kind }),
   openGithub: () => ipcRenderer.invoke('df:open-github'),
 });

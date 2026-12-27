@@ -190,8 +190,10 @@ test('mock engine: snapshot, plan preview executes nothing', async () => {
   assert.equal(plan.ok, true);
   assert.equal(plan.applyCommand,
     'xrandr --output HDMI-1 --mode 1280x720 --rate 60.00 --rotate left --pos 1920x0 --primary');
+  // Revert also restores eDP-1 as primary (the plan made HDMI-1 primary).
   assert.equal(plan.revertCommand,
-    'xrandr --output HDMI-1 --mode 1920x1080 --rate 60.00 --rotate normal --pos 1920x0');
+    'xrandr --output HDMI-1 --mode 1920x1080 --rate 60.00 --rotate normal --pos 1920x0' +
+    ' && xrandr --output eDP-1 --primary');
   assert.equal(engine.appliedCommands().length, 0, 'preview must not execute');
   await engine.shutdown();
 });

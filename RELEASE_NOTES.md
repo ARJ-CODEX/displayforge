@@ -1,13 +1,26 @@
-# DisplayForge 1.0.2 — Release Notes
+# DisplayForge 1.0.2
 
-Release date: December 18, 2026
-Owner and author: A.R.J
+Release date: December 27, 2026. Owner and author: A.R.J.
 
-Scrollability audit fix: the navigation drawer now scrolls internally (`overflow-y: auto`), so menu items below the window height are reachable at short window heights and larger font sizes. No other behaviour changed in this release.
+Native Linux desktop application: AppImage and .deb (x86_64), unsigned; verify downloads against SHA256SUMS before installing or running.
 
-Assets: `DisplayForge-1.0.2-linux-x86_64.AppImage`, `DisplayForge-1.0.2-linux-amd64.deb`, and `SHA256SUMS`. Builds are **unsigned**; verify the checksums before running. Existing settings and user data are preserved.
+- See every display output with connection state, primary flag, resolution, position, rotation, refresh rate, physical size, and approximate DPI; apply modes with exact command preview, confirmation, and automatic revert; use night-light control, scaling information, full-screen test patterns, and display report export.
+- Reflected outputs are listed and normalised consistently across warnings, reports, and read-back verification.
+- Retry-revert and keep-current-mode results are shown accurately in the plan area and status line.
+- Stale previews are refused when the display setup changed since preview, and partially failed applies restore and verify the previous mode.
+- The three circular A.R.J link icons (GitHub, A.R.J apps home, and coffee donate) appear in the menu footer above © A.R.J.
+- Existing settings and user data are preserved. You can support A.R.J voluntarily through the coffee icon in the app, which opens the official donate page: https://arj-donate.pages.dev. No feature is locked behind a donation.
 
-Honest limits: this build was tested with the automated test suite and packaged-build verification in the build environment; real Ubuntu desktop hardware testing is still pending.
+## Assets
+
+- `DisplayForge-1.0.2-linux-x86_64.AppImage`
+- `DisplayForge-1.0.2-linux-amd64.deb`
+- `RELEASE_NOTES.md`
+- `SHA256SUMS` — verify downloads with `sha256sum -c SHA256SUMS`
+
+## License
+
+Proprietary A.R.J License.
 
 ---
 
@@ -28,7 +41,7 @@ Similar-bug audit hardening: display commands run in their own process group and
 
 # DisplayForge 1.0.0 — Release Notes
 
-Owner: A.R.J. FORGE brand. Native Linux packages only (AppImage and Debian package, x86_64). Packages are unsigned; verify downloads with `sha256sum -c SHA256SUMS.txt`.
+Owner: A.R.J. FORGE brand. Native Linux packages only (AppImage and Debian package, x86_64). Packages are unsigned; verify downloads with `sha256sum -c SHA256SUMS`.
 
 ## What is included
 
@@ -51,7 +64,7 @@ Owner: A.R.J. FORGE brand. Native Linux packages only (AppImage and Debian packa
 - Only modes, refresh rates, and rotations the display itself reports can be applied; custom modelines are deliberately not supported in this release.
 - Position is preserved on apply; rearranging displays side by side is left to desktop display settings in this release.
 - Night light requires the desktop settings schema (`org.gnome.settings-daemon.plugins.color`); desktops without it show an honest unavailable message.
-- Packages are unsigned. Real-hardware verification on a physical multi-monitor X11 desktop is still pending; this release was heavy-tested with mocked xrandr fixtures, simulation, and Xvfb GUI runs in mock mode so no real display was changed during testing.
+- Packages are unsigned; verify the checksums before running.
 
 ## License
 

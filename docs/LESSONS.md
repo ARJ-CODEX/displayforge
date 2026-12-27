@@ -98,3 +98,56 @@ The first packaged AppImage smoke run failed silently because `--appimage-extrac
   parser + snapshot + banner; DRM dirs filtered before the cap.
   Regression: `tests/permanent-audit.test.mjs`. Real display mode apply /
   auto-revert on physical hardware remains untested (E4 pending).
+
+## Deep self bug-hunt (2026-12-25, before external review)
+
+- **UTF-8 chunk decoding:** the process runner decoded each pipe chunk on
+  its own (`out += d`, `d.toString()`), corrupting multi-byte characters
+  split across chunks — the exact DiskForge blocker. Fix: `StringDecoder`
+  for stdout and stderr, flushed at settle, byte-counted caps, and the
+  cap flag propagated so truncated output is a failure, never parsed as
+  complete.
+- **Preview/execution drift:** a plan applied stale arguments even if the
+  monitor was unplugged or another tool changed the current mode after
+  the preview; auto-revert would then restore a state that was no longer
+  the previous one. Fix: apply-time re-read of session/output/mode/rate/
+  rotation/current state, fail closed on any drift (display and
+  night-light). Changing form choices in the renderer also discards the
+  preview.
+- **Primary not restored:** making another output primary survived
+  auto-revert, and read-back verification never checked it. Fix: revert
+  is a command sequence (mode revert + previous-primary restore), with
+  exact primary/position read-back.
+- **Exception loses pending:** a throwing runner during revert propagated
+  out of `revertNow`, dropping the pending record and its auto-revert;
+  shutdown then reported success. Fix: `execute`/`attemptRevert` never
+  throw; failures retain the record. Concurrent `shutdown()` calls are
+  memoised so close-guard and before-quit cannot kill each other's
+  revert child. Quitting while an apply is in flight now waits for it.
+- **Parser honesty:** reflected outputs (`left x axis`) vanished silently,
+  duplicate output names were ambiguous, geometry could parse to
+  `Infinity`, rates per mode grew without bound (12,800 in a probe),
+  custom modelines and rejected outputs were not disclosed, and DRM mode
+  caps presented a capped count as complete. All are now parsed, capped,
+  counted, and shown in the banner and the exported report.
+- **Night-light partial rollback:** when only one previous value was
+  known, a partial failure restored nothing while claiming restoration.
+  Fix: per-field rollback with honest result wording.
+- **Trust boundaries:** IPC handlers had no sender guard; spawned helpers
+  inherited the full environment (loader injection) and were accepted on
+  `X_OK` alone; export wrote directly through symlinks without atomicity
+  or read-back; settings saves could rename out of order. Fix: sender
+  frame guard, root-owned/non-writable binary check, cleaned spawn
+  environment with fixed PATH, atomic export with symlink refusal and
+  read-back, serialised settings saves committed after verification.
+- **Renderer races:** double-clicks could double-apply/double-keep,
+  refresh clobbered in-progress form choices and could render stale
+  snapshots out of order, the countdown ticked locally instead of from
+  the main-process revert timestamp, and test patterns could not be
+  closed by click or by leaving full-screen. All fixed with busy guards,
+  a refresh sequence, form preservation, timestamp countdown, and
+  click/Escape/fullscreen-exit pattern close with focus return.
+- **Public docs:** release notes/changelog carried "hardware testing
+  still pending" warning text and a wrong checksum filename
+  (`SHA256SUMS.txt`); removed/corrected. Lesson: public files state what
+  the app does; test limits belong in private reports.

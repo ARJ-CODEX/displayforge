@@ -15,17 +15,39 @@ let quitting = false;
 
 function settingsPath() { return path.join(app.getPath('userData'), 'settings.json'); }
 async function loadSettings() {
-  try { settings = core.validateSettings(JSON.parse(await fsp.readFile(settingsPath(), 'utf8'))); }
-  catch { settings = core.validateSettings(null); }
+  try {
+    const st = await fsp.stat(settingsPath());
+    if (!st.isFile() || st.size > 65536) throw new Error('settings file out of bounds');
+    settings = core.validateSettings(JSON.parse(await fsp.readFile(settingsPath(), 'utf8')));
+  } catch { settings = core.validateSettings(null); }
   return settings;
 }
-async function saveSettings(next) {
-  settings = core.validateSettings(next);
-  await fsp.mkdir(path.dirname(settingsPath()), { recursive: true });
-  const tmp = settingsPath() + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 10); // unique: concurrent saves never overwrite each other
-  await fsp.writeFile(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  await fsp.rename(tmp, settingsPath());
-  return settings;
+let settingsQueue = Promise.resolve();
+function saveSettings(next) {
+  // Serialised: concurrent saves can never rename out of order and
+  // resurrect stale values; the in-memory copy commits only after the
+  // atomic write + read-back verification succeeds.
+  const run = settingsQueue.then(async () => {
+    const validated = core.validateSettings(next);
+    const body = JSON.stringify(validated, null, 2);
+    await fsp.mkdir(path.dirname(settingsPath()), { recursive: true });
+    const tmp = settingsPath() + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 10);
+    try {
+      const handle = await fsp.open(tmp, 'wx', 0o600);
+      try { await handle.writeFile(body); await handle.sync(); }
+      finally { await handle.close(); }
+      await fsp.rename(tmp, settingsPath());
+      const back = await fsp.readFile(settingsPath(), 'utf8');
+      if (back !== body) throw new Error('settings read-back mismatch');
+    } catch (e) {
+      try { await fsp.unlink(tmp); } catch {}
+      throw e;
+    }
+    settings = validated;
+    return settings;
+  });
+  settingsQueue = run.catch(() => {});
+  return run;
 }
 
 function electronDisplays() {
@@ -54,6 +76,7 @@ function electronDisplays() {
    unless unsaved data or a running operation is involved. */
 let arjAllowClose = false;
 let arjClosePromptOpen = false;
+let arjExitAnywayConfirmed = false;
 const arjMainCloseState = () => {
     const pending = engine.pendingStatus();
     if (pending) return { running: true, detail: 'A display change on ' + pending.output +
@@ -63,7 +86,26 @@ const arjMainCloseState = () => {
       return { running: true, detail: 'A display command is still running and will be stopped.' };
     return null;
   };
-const arjCleanupBeforeExit = async () => { await engine.shutdown(); };
+const arjCleanupBeforeExit = async () => engine.shutdown();
+/* A failed quit-revert must never be reported as a clean exit: the
+   user chooses Stay (DisplayForge keeps retrying) or Exit anyway
+   (restore the previous mode in desktop display settings). */
+async function arjConfirmExitDespiteFailedRevert(target, result) {
+  const { response } = await dialog.showMessageBox(target, {
+    type: 'warning',
+    title: 'Previous display mode not restored',
+    message: 'DisplayForge could not restore the previous display mode.',
+    detail: `Reverting ${core.cleanText(result.output, 64)} failed ` +
+      `(${core.cleanText(result.error, 300) || 'unknown error'}). ` +
+      'Choose Stay to keep DisplayForge retrying, or Exit anyway and ' +
+      'restore the previous mode in your desktop display settings.',
+    buttons: ['Stay', 'Exit anyway'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  return response === 1;
+}
 async function arjRendererCloseState(target) {
   try {
     if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return null;
@@ -76,7 +118,8 @@ async function arjRendererCloseState(target) {
 }
 function installCloseGuard(target) {
   target.on('close', event => {
-    if (arjAllowClose) return;
+    // quitting: an app-level quit already ran cleanup; never re-prompt.
+    if (arjAllowClose || quitting) return;
     event.preventDefault();
     if (arjClosePromptOpen) return;
     arjClosePromptOpen = true;
@@ -91,8 +134,9 @@ function installCloseGuard(target) {
           if (!state || typeof state !== 'object') continue;
           if (state.dirty) dirty = true;
           if (state.running) running = true;
-          if (typeof state.detail === 'string' && state.detail.trim() &&
-              !details.includes(state.detail.trim())) details.push(state.detail.trim());
+          const detail = typeof state.detail === 'string'
+            ? core.cleanText(state.detail, 500) : '';
+          if (detail && !details.includes(detail)) details.push(detail);
         }
         const atRisk = dirty || running || details.length > 0;
         const { response } = await dialog.showMessageBox(target, {
@@ -109,7 +153,14 @@ function installCloseGuard(target) {
           noLink: true,
         });
         if (response !== 1) return;
-        try { await arjCleanupBeforeExit(); } catch {}
+        let cleanupResult = null;
+        try { cleanupResult = await arjCleanupBeforeExit(); } catch {}
+        if (cleanupResult && !cleanupResult.ok) {
+          const exitAnyway =
+            await arjConfirmExitDespiteFailedRevert(target, cleanupResult);
+          if (!exitAnyway) return;
+          arjExitAnywayConfirmed = true;
+        }
         arjAllowClose = true;
         if (!target.isDestroyed()) target.close();
       } finally {
@@ -129,8 +180,13 @@ function createWindow() {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (['https://github.com/ARJ-CODEX', 'https://arj-apps.pages.dev', 'https://arj-donate.pages.dev'].includes(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('will-attach-webview', e => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   win.on('closed', () => { win = null; });
   installCloseGuard(win);
   if (process.env.DISPLAYFORGE_UI_SMOKE === '1') {
@@ -181,10 +237,25 @@ else {
   });
   app.whenReady().then(async () => {
     await loadSettings();
-    ipcMain.handle('df:snapshot', () => engine.snapshot(electronDisplays()));
-    ipcMain.handle('df:settings-get', () => settings);
-    ipcMain.handle('df:settings-set', (_e, input) => saveSettings(input));
-    ipcMain.handle('df:plan-create', (_e, input) => {
+    // IPC sender guard: only this app's own window, on its own page, may
+    // invoke any handler. A stray frame/webview can never reach them.
+    // pathToFileURL percent-encodes spaces/#/? in install paths the
+    // same way Chromium reports senderFrame.url; string concatenation
+    // would reject every IPC call from such a path.
+    const indexUrl = require('url').pathToFileURL(
+      path.join(__dirname, 'index.html')).href;
+    const handle = (channel, fn) => ipcMain.handle(channel, (event, input) => {
+      const frameUrl = event.senderFrame && event.senderFrame.url;
+      if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+          frameUrl !== indexUrl) {
+        return { ok: false, error: 'Request rejected.' };
+      }
+      return fn(input);
+    });
+    handle('df:snapshot', () => engine.snapshot(electronDisplays()));
+    handle('df:settings-get', () => settings);
+    handle('df:settings-set', input => saveSettings(input));
+    handle('df:plan-create', input => {
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { ok: false, error: 'Invalid plan request.' };
       }
@@ -193,7 +264,7 @@ else {
         rotation: input.rotation, primary: input.primary === true,
       }, electronDisplays());
     });
-    ipcMain.handle('df:night-plan-create', (_e, input) => {
+    handle('df:night-plan-create', input => {
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { ok: false, error: 'Invalid night-light request.' };
       }
@@ -201,42 +272,86 @@ else {
         enabled: input.enabled, temperature: input.temperature,
       });
     });
-    ipcMain.handle('df:plan-apply', (_e, input) => {
+    handle('df:plan-apply', input => {
       if (!input || typeof input !== 'object') return { ok: false, error: 'Invalid apply request.' };
       return engine.applyPlan(input.token, input.confirm === true);
     });
-    ipcMain.handle('df:plan-cancel', (_e, input) => engine.cancelPlan(input && input.token));
-    ipcMain.handle('df:plan-keep', (_e, input) => engine.keepPlan(input && input.keepToken));
-    ipcMain.handle('df:plan-revert', (_e, input) => engine.revertNow(input && input.keepToken));
-    ipcMain.handle('df:export', async (_e, input) => {
+    handle('df:plan-cancel', input => engine.cancelPlan(input && input.token));
+    handle('df:plan-keep', input => engine.keepPlan(input && input.keepToken));
+    handle('df:plan-revert', input => engine.revertNow(input && input.keepToken));
+    handle('df:plan-retry', () => engine.retryPending());
+    handle('df:plan-resolve', () => engine.resolvePending());
+    let exporting = false;
+    handle('df:export', async input => {
       const kind = input && input.kind;
       if (!['json', 'text'].includes(kind)) return { ok: false, error: 'Invalid export type.' };
-      // The report is generated in the main process from fresh system data,
-      // never from renderer-supplied content.
-      const report = engine.buildReport(await engine.snapshot(electronDisplays()));
-      const { canceled, filePath } = await dialog.showSaveDialog(win, {
-        title: 'Export DisplayForge report',
-        defaultPath: kind === 'json' ? 'displayforge-report.json' : 'displayforge-report.txt',
-        filters: [{ name: kind === 'json' ? 'JSON' : 'Text', extensions: [kind === 'json' ? 'json' : 'txt'] }],
-      });
-      if (canceled || !filePath) return { ok: false, canceled: true };
-      const body = kind === 'json' ? JSON.stringify(report, null, 2) + '\n' : core.buildReportText(report);
-      await fsp.writeFile(filePath, body, 'utf8');
-      return { ok: true, filePath };
+      if (exporting) return { ok: false, error: 'An export is already in progress.' };
+      exporting = true;
+      try {
+        // The report is generated in the main process from fresh system
+        // data, never from renderer-supplied content.
+        const report = engine.buildReport(await engine.snapshotFresh(electronDisplays()));
+        const { canceled, filePath } = await dialog.showSaveDialog(win, {
+          title: 'Export DisplayForge report',
+          defaultPath: kind === 'json' ? 'displayforge-report.json' : 'displayforge-report.txt',
+          filters: [{ name: kind === 'json' ? 'JSON' : 'Text', extensions: [kind === 'json' ? 'json' : 'txt'] }],
+        });
+        if (canceled || !filePath) return { ok: false, canceled: true };
+        // Never write through a symlink: the chosen path itself is the
+        // destination, or the export refuses honestly.
+        try {
+          const st = await fsp.lstat(filePath);
+          if (st.isSymbolicLink()) {
+            return { ok: false, error: 'That path is a symbolic link. Choose a regular file path for the report.' };
+          }
+          if (!st.isFile()) return { ok: false, error: 'That path is not a regular file.' };
+        } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        const body = kind === 'json' ? JSON.stringify(report, null, 2) + '\n' : core.buildReportText(report);
+        // Atomic write + read-back: a failed export never leaves a
+        // partial report behind a success message.
+        const tmp = filePath + '.tmp-' + process.pid + '-' + Math.random().toString(36).slice(2, 10);
+        try {
+          const handleFile = await fsp.open(tmp, 'wx', 0o600);
+          try { await handleFile.writeFile(body); await handleFile.sync(); }
+          finally { await handleFile.close(); }
+          await fsp.rename(tmp, filePath);
+          const back = await fsp.readFile(filePath, 'utf8');
+          if (back !== body) throw new Error('export read-back mismatch');
+        } catch (e) {
+          try { await fsp.unlink(tmp); } catch {}
+          throw e;
+        }
+        return { ok: true, filePath };
+      } catch (e) {
+        return { ok: false, error: 'Export failed: ' + core.cleanText(e && e.message || e, 200) };
+      } finally { exporting = false; }
     });
-    ipcMain.handle('df:open-github', () => shell.openExternal('https://github.com/ARJ-CODEX'));
+    handle('df:open-github', async () => {
+      try { await shell.openExternal('https://github.com/ARJ-CODEX'); return { ok: true }; }
+      catch { return { ok: false, error: 'Could not open the browser.' }; }
+    });
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
 }
 app.on('before-quit', event => {
   if (quitting) return;
-  // A pending auto-revert must run before exit so quitting never leaves a
-  // half-confirmed mode behind.
-  if (engine.pendingStatus()) {
+  // A pending auto-revert — or an apply still in flight, which could
+  // finish after exit and leave a changed mode with no timer — must
+  // settle before exit so quitting never leaves a half-confirmed mode.
+  if (engine.isBusy()) {
     event.preventDefault();
     quitting = true;
-    engine.shutdown().finally(() => app.quit());
+    engine.shutdown().then(async result => {
+      if (result && !result.ok && !arjExitAnywayConfirmed &&
+          win && !win.isDestroyed()) {
+        const exitAnyway =
+          await arjConfirmExitDespiteFailedRevert(win, result);
+        if (!exitAnyway) { quitting = false; return; }
+        arjExitAnywayConfirmed = true;
+      }
+      app.quit();
+    }).catch(() => app.quit());
   } else {
     quitting = true;
     void engine.shutdown();
